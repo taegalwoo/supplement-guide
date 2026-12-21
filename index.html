@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="영양제 루틴·궁합 계산기">
+<meta property="og:description" content="먹고 있는 영양제를 체크하면 궁합 판정과 시간대별 복용 루틴을 자동으로 짜드려요">
+<title>💊 영양제 루틴·궁합</title>
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F3F4F6;
+    --text: #111214;
+    --quiet: #6B7078;
+    --faint: #9AA0A8;
+    --key: #111214;
+    --on-key: #FFFFFF;
+    --green: #157F4B;
+    --green-soft: #E5F5EC;
+    --amber: #A65A00;
+    --amber-soft: #FFF2DC;
+    --red: #C62828;
+    --red-soft: #FDEAEA;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgba(255, 255, 255, 0.08);
+      --text: #F4F5F7;
+      --quiet: #B6BAC4;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --green: #69D89C;
+      --green-soft: rgba(105, 216, 156, 0.14);
+      --amber: #FFB74D;
+      --amber-soft: rgba(255, 183, 77, 0.14);
+      --red: #EF9A9A;
+      --red-soft: rgba(239, 154, 154, 0.14);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-size: 14.5px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  .wrap {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 18px 16px calc(36px + env(safe-area-inset-bottom));
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .top-left { min-width: 0; }
+  .date-txt { margin: 0; font-size: 12.5px; color: var(--quiet); font-weight: 600; }
+  h1 {
+    margin: 2px 0 0;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .top-pic {
+    width: 38px; height: 38px; flex: 0 0 38px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #163A2E 0%, #0F2027 100%);
+    font-size: 20px; line-height: 1;
+    box-shadow: 0 2px 6px rgba(15, 32, 39, 0.25);
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 4px;
+    background: var(--fill);
+    border-radius: 14px;
+    margin-bottom: 16px;
+  }
+  .tab-btn {
+    appearance: none;
+    border: 0;
+    min-height: 44px;
+    padding: 0 8px;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--quiet);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .12s ease-out, background-color .15s ease-out, color .15s ease-out;
+  }
+  .tab-btn:active { transform: scale(.97); }
+  .tab-btn[aria-selected="true"] {
+    background: var(--card);
+    color: var(--text);
+  }
+  .panel[hidden] { display: none; }
+
+  .card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .card-hero {
+    background: linear-gradient(135deg, #163A2E 0%, #0F2027 100%);
+    color: #FFFFFF;
+    border-radius: 20px;
+    padding: 18px 16px;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+  .hero-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .hero-num { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+  .hero-unit { font-size: 16px; font-weight: 600; color: rgba(255,255,255,0.75); margin-left: 3px; }
+  .hero-sub { font-size: 13px; color: rgba(255,255,255,0.82); margin-top: 6px; }
+  .bar-track {
+    margin-top: 12px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.2);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: #FFFFFF;
+    width: 0%;
+    transition: width .22s ease-out;
+  }
+
+  .sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .sec-title { margin: 0; font-size: 15.5px; font-weight: 800; }
+  .sec-cap { font-size: 12.5px; color: var(--quiet); }
+  .btn-text {
+    appearance: none;
+    border: 0;
+    background: var(--fill);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 7px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    min-height: 36px;
+  }
+
+  /* Picker Chips */
+  .chip-wrap { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+  .chip {
+    appearance: none;
+    border: 0;
+    min-height: 40px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: var(--fill);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .12s ease-out, background-color .15s ease-out, color .15s ease-out;
+  }
+  .chip:active { transform: scale(.96); }
+  .chip[aria-pressed="true"] { background: var(--key); color: var(--on-key); }
+
+  .add-custom { display: flex; gap: 8px; margin-top: 4px; }
+  .inp {
+    appearance: none;
+    border: 0;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+    background: var(--fill);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+  }
+  .inp:focus { box-shadow: 0 0 0 2px var(--key); }
+  .btn-main {
+    appearance: none;
+    border: 0;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 12px;
+    background: var(--key);
+    color: var(--on-key);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-main:active { transform: scale(.98); }
+
+  /* Verdict / Compatibility */
+  .verdict-list { display: flex; flex-direction: column; gap: 8px; }
+  .v-row {
+    border-radius: 14px;
+    padding: 12px 13px;
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+  .v-good { background: var(--green-soft); }
+  .v-warn { background: var(--amber-soft); }
+  .v-bad { background: var(--red-soft); }
+  .v-head { font-weight: 800; margin-bottom: 3px; display: flex; align-items: center; gap: 6px; }
+  .v-good .v-head { color: var(--green); }
+  .v-warn .v-head { color: var(--amber); }
+  .v-bad .v-head { color: var(--red); }
+  .v-body { margin: 0; color: var(--text); }
+
+  /* Routine Schedule */
+  .time-group { margin-bottom: 14px; }
+  .time-group:last-child { margin-bottom: 0; }
+  .time-label {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--quiet);
+    margin: 0 0 6px 2px;
+  }
+  .row-list { display: flex; flex-direction: column; gap: 6px; }
+  .supp-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--fill);
+    cursor: pointer;
+    transition: transform .12s ease-out;
+  }
+  .supp-row:active { transform: scale(.985); }
+  .chk-box {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    border-radius: 7px;
+    border: 1.5px solid var(--quiet);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .supp-row[data-done="1"] .chk-box {
+    background: var(--key);
+    border-color: var(--key);
+    color: var(--on-key);
+  }
+  .supp-row[data-done="1"] .supp-name {
+    text-decoration: line-through;
+    color: var(--quiet);
+  }
+  .supp-info { flex: 1 1 auto; min-width: 0; }
+  .supp-name { font-size: 15px; font-weight: 700; }
+  .supp-reason { font-size: 12px; color: var(--quiet); margin-top: 2px; }
+
+  /* Symptom & Pairings */
+  .rec-card {
+    background: var(--fill);
+    border-radius: 14px;
+    padding: 13px;
+    margin-bottom: 8px;
+  }
+  .rec-card:last-child { margin-bottom: 0; }
+  .rec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .rec-name { font-size: 15px; font-weight: 700; }
+  .rec-time { font-size: 12px; font-weight: 600; color: var(--quiet); }
+  .rec-desc { font-size: 13.5px; margin: 0 0 10px; }
+  .btn-small {
+    appearance: none;
+    border: 0;
+    min-height: 38px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-small[disabled] { opacity: 0.55; cursor: default; }
+
+  .pair-row { border-radius: 12px; padding: 12px; background: var(--fill); margin-bottom: 8px; }
+  .pair-row:last-child { margin-bottom: 0; }
+  .pair-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .pair-badge { font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+  .pb-good { background: var(--green-soft); color: var(--green); }
+  .pb-warn { background: var(--amber-soft); color: var(--amber); }
+  .pb-bad { background: var(--red-soft); color: var(--red); }
+  .pair-title { font-size: 14.5px; font-weight: 700; }
+  .pair-desc { font-size: 13px; color: var(--quiet); margin: 0; }
+
+  .foot-note { margin: 14px 4px 0; font-size: 12px; color: var(--quiet); text-align: center; }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 10px);
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: var(--key);
+    color: var(--on-key);
+    font-size: 13.5px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease-out, transform .18s ease-out;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="top-left">
+      <p class="date-txt" id="dateTxt">오늘의 영양제 루틴</p>
+      <h1>영양제 루틴 · 궁합</h1>
+    </div>
+    <span class="top-pic" aria-hidden="true">💊</span>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="메뉴">
+    <button class="tab-btn" id="tabRoutine" type="button" role="tab" aria-selected="true" aria-controls="panelRoutine">내 루틴·궁합</button>
+    <button class="tab-btn" id="tabSymptom" type="button" role="tab" aria-selected="false" aria-controls="panelSymptom">증상별 추천</button>
+    <button class="tab-btn" id="tabPairing" type="button" role="tab" aria-selected="false" aria-controls="panelPairing">궁합 사전</button>
+  </nav>
+
+  <!-- 1. 내 루틴·궁합 -->
+  <section class="panel" id="panelRoutine" role="tabpanel" aria-labelledby="tabRoutine">
+    <div class="card-hero">
+      <div class="hero-top">
+        <div>
+          <span class="hero-num" id="heroCount">0 / 0</span><span class="hero-unit">개 먹음</span>
+        </div>
+        <span id="heroPct" style="font-size:14px;font-weight:700;">0%</span>
+      </div>
+      <div class="hero-sub" id="heroSub">먹고 있는 영양제를 체크하면 루틴과 궁합이 바로 나와요</div>
+      <div class="bar-track"><div class="bar-fill" id="heroBar"></div></div>
+    </div>
+
+    <!-- 먹고 있는 영양제 체크 -->
+    <div class="card" id="pickerCard">
+      <div class="sec-head">
+        <h2 class="sec-title">먹고 있는 영양제 고르기</h2>
+        <button class="btn-text" id="togglePickerBtn" type="button" hidden>접기</button>
+      </div>
+      <div id="pickerBody">
+        <p style="margin:0 0 10px;font-size:13px;color:var(--quiet);">톡톡 체크하면 시간대별 맞춤 루틴과 궁합 O/X가 바로 계산돼요.</p>
+        <div class="chip-wrap" id="catalogChips"></div>
+        <form class="add-custom" id="customForm">
+          <input class="inp" id="customName" type="text" placeholder="목록에 없으면 직접 입력 (예: 홍삼, 쏘팔메토)">
+          <button class="btn-main" type="submit">추가</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 궁합 판정표 -->
+    <div class="card" id="verdictCard" hidden>
+      <div class="sec-head">
+        <h2 class="sec-title">내 영양제 궁합 판정</h2>
+        <span class="sec-cap" id="verdictCap"></span>
+      </div>
+      <div class="verdict-list" id="verdictList"></div>
+    </div>
+
+    <!-- 자동 짜여진 시간대별 루틴 -->
+    <div class="card" id="scheduleCard" hidden>
+      <div class="sec-head">
+        <h2 class="sec-title">맞춤 시간표 · 오늘 먹음 체크</h2>
+        <button class="btn-text" id="editBtn" type="button">영양제 수정</button>
+      </div>
+      <div id="scheduleList"></div>
+    </div>
+  </section>
+
+  <!-- 2. 증상별 추천 -->
+  <section class="panel" id="panelSymptom" role="tabpanel" aria-labelledby="tabSymptom" hidden>
+    <div class="card">
+      <div class="sec-head">
+        <h2 class="sec-title">증상을 고르면 추천 조합을 알려드려요</h2>
+      </div>
+      <div class="chip-wrap" id="symptomChips"></div>
+      <div id="symptomResult"></div>
+    </div>
+  </section>
+
+  <!-- 3. 궁합 사전 -->
+  <section class="panel" id="panelPairing" role="tabpanel" aria-labelledby="tabPairing" hidden>
+    <div class="card">
+      <div class="sec-head">
+        <h2 class="sec-title">영양제 궁합 · 시간 가이드</h2>
+      </div>
+      <input class="inp" id="pairSearch" type="search" placeholder="성분 이름으로 찾기 (예: 철분, 마그네슘, 커피)" style="margin-bottom:10px;">
+      <div class="chip-wrap" id="pairFilters"></div>
+      <div id="pairList"></div>
+    </div>
+  </section>
+
+  <p class="foot-note">일반적인 영양 정보 참고용이며, 복용 중인 약이나 질환이 있다면 의사·약사와 상담하세요.</p>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var SEL_PREFIX = 'supp_sel_';
+  var CUSTOM_PREFIX = 'supp_custom_';
+  var CHK_PREFIX = 'supp_chk_';
+  var TIME_ORDER = ['공복', '아침', '점심', '저녁', '취침전'];
+  var TIME_LABELS = {
+    '공복': '☀️ 아침 공복 (기상 직후 · 물 한 컵)',
+    '아침': '🍳 아침 식후',
+    '점심': '🥗 점심 식후',
+    '저녁': '🌙 저녁 식후',
+    '취침전': '😴 자기 전 (취침 30~60분 전)'
+  };
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function todayKst() {
+    var d = new Date(Date.now() + 9 * 3600 * 1000);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+  function todayLabel() {
+    var days = ['일', '월', '화', '수', '목', '금', '토'];
+    var d = new Date(Date.now() + 9 * 3600 * 1000);
+    return (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 (' + days[d.getUTCDay()] + ')';
+  }
+  var todayStr = todayKst();
+  document.getElementById('dateTxt').textContent = todayLabel() + ' · 오늘의 루틴';
+
+  // 내장 영양제 카탈로그 (궁합 엔진과 연결)
+  var CATALOG = [
+    { id: 'probiotic', name: '유산균', baseTime: '공복', reason: '위산이 적을 때 물과 함께 먹어야 장까지 잘 살아서 가요' },
+    { id: 'iron', name: '철분', baseTime: '공복', reason: '공복에 흡수 최고 (속이 쓰리면 식후에 비타민C와 함께)' },
+    { id: 'vitb', name: '비타민B군', baseTime: '아침', reason: '에너지 대사 활성 · 밤에 먹으면 잠이 안 올 수 있어요' },
+    { id: 'vitd', name: '비타민D', baseTime: '아침', reason: '지용성이라 기름기 있는 식사 직후에 흡수율 UP' },
+    { id: 'multi', name: '종합비타민', baseTime: '아침', reason: '에너지·지용성 성분이 섞여 있어 아침 식후가 무난해요' },
+    { id: 'zinc', name: '아연', baseTime: '아침', reason: '공복에 먹으면 울렁거릴 수 있어 꼭 식후에 드세요' },
+    { id: 'coq10', name: '코엔자임Q10', baseTime: '아침', reason: '지용성 항산화 · 활력을 위해 오전에 식후 복용' },
+    { id: 'folate', name: '엽산', baseTime: '아침', reason: '오전 식후 복용 추천' },
+    { id: 'biotin', name: '비오틴', baseTime: '아침', reason: '비타민B군 계열이라 오전 식후 추천' },
+    { id: 'glutathione', name: '글루타치온', baseTime: '아침', reason: '꾸준히 아침 또는 공복에 먹기 좋아요' },
+    { id: 'omega3', name: '오메가3', baseTime: '점심', reason: '지용성 · 식사 직후 먹어야 흡수되고 어취가 덜 올라와요' },
+    { id: 'lutein', name: '루테인', baseTime: '점심', reason: '지용성 · 오메가3와 점심 식후에 같이 먹기 좋아요' },
+    { id: 'astaxanthin', name: '아스타잔틴', baseTime: '점심', reason: '지용성 · 루테인·오메가3와 점심 식후 동시 복용 OK' },
+    { id: 'vitc', name: '비타민C', baseTime: '점심', reason: '공복엔 속쓰릴 수 있어 식후 추천 (철분과 시너지)' },
+    { id: 'milkthistle', name: '밀크씨슬', baseTime: '점심', reason: '점심이나 저녁 식후 편한 때 챙기세요' },
+    { id: 'calcium', name: '칼슘', baseTime: '저녁', reason: '위산 분비되는 식후에 흡수 잘되고, 철분과 분리하기 좋아요' },
+    { id: 'msm', name: 'MSM·관절', baseTime: '저녁', reason: '식후 복용 시 위장 부담이 적어요' },
+    { id: 'collagen', name: '콜라겐', baseTime: '취침전', reason: '밤 사이 피부 재생 시간대 · 비타민C와 궁합 좋아요' },
+    { id: 'magnesium', name: '마그네슘', baseTime: '취침전', reason: '근육·신경 이완과 숙면에 도움을 줘서 자기 전 추천!' },
+    { id: 'theanine', name: '테아닌', baseTime: '취침전', reason: '긴장 완화와 편안한 수면을 위해 자기 전 좋아요' }
+  ];
+
+  var SYMPTOMS = [
+    {
+      key: 'fatigue', label: '만성피로 · 활력',
+      recs: [
+        { id: 'vitb', name: '비타민B군', time: '아침', desc: '에너지 대사를 도와 아침 활력을 깨워줘요. 밤엔 각성될 수 있어 오전 추천!' },
+        { id: 'magnesium', name: '마그네슘', time: '취침전', desc: '눈 떨림이나 근육 긴장, 피로 회복과 숙면에 좋습니다.' },
+        { id: 'milkthistle', name: '밀크씨슬', time: '점심', desc: '간 피로가 쌓였을 때 기본으로 많이 챙기는 성분이에요.' }
+      ]
+    },
+    {
+      key: 'eye', label: '눈 피로 · 뻑뻑함',
+      recs: [
+        { id: 'lutein', name: '루테인', time: '점심', desc: '모니터·폰 오래 볼 때 황반 색소 보호에 좋아요. 식후 복용!' },
+        { id: 'omega3', name: '오메가3', time: '점심', desc: '안구 건조감 완화와 망막 혈류 개선에 도움을 줍니다.' },
+        { id: 'astaxanthin', name: '아스타잔틴', time: '점심', desc: '눈 초점 조절 피로를 줄여 주는 항산화 성분이에요.' }
+      ]
+    },
+    {
+      key: 'skin', label: '피부 · 탄력',
+      recs: [
+        { id: 'collagen', name: '콜라겐', time: '취침전', desc: '피부 탄력 보충에 기본이 되는 성분이에요. 비타민C와 시너지!' },
+        { id: 'vitc', name: '비타민C', time: '점심', desc: '콜라겐 합성에 꼭 필요한 도우미이자 피부 톤 케어에 좋습니다.' },
+        { id: 'glutathione', name: '글루타치온', time: '아침', desc: '항산화 및 피부 컨디션 관리에 도움을 줍니다.' }
+      ]
+    },
+    {
+      key: 'gut', label: '장 건강 · 더부룩함',
+      recs: [
+        { id: 'probiotic', name: '유산균', time: '공복', desc: '아침 공복에 물 한 잔과 먹으면 장까지 잘 살아서 가요. 뜨거운 물·커피는 피하기!' }
+      ]
+    },
+    {
+      key: 'sleep', label: '수면 · 예민함',
+      recs: [
+        { id: 'magnesium', name: '마그네슘', time: '취침전', desc: '신경과 근육을 이완시켜 잠들기 편한 상태로 도와줘요.' },
+        { id: 'theanine', name: '테아닌', time: '취침전', desc: '스트레스로 인한 긴장을 완화하는 데 도움을 줍니다.' }
+      ]
+    },
+    {
+      key: 'bone', label: '뼈 · 관절',
+      recs: [
+        { id: 'vitd', name: '비타민D', time: '아침', desc: '칼슘 흡수를 돕고 면역·뼈 건강을 지켜줘요.' },
+        { id: 'calcium', name: '칼슘', time: '저녁', desc: '마그네슘과 2:1 비율일 때 흡수 균형이 좋아요. 철분과는 2시간 띄우기!' },
+        { id: 'msm', name: 'MSM·관절', time: '저녁', desc: '무릎이나 손목 등 관절 뻣뻣함에 도움이 됩니다.' }
+      ]
+    },
+    {
+      key: 'immune', label: '면역력 · 감기 예방',
+      recs: [
+        { id: 'vitd', name: '비타민D', time: '아침', desc: '면역 세포 조절에 핵심이에요. 실내 생활이 많다면 필수!' },
+        { id: 'zinc', name: '아연', time: '아침', desc: '면역 기능 유지에 좋지만 공복엔 속이 쓰릴 수 있어 꼭 식후 드세요.' },
+        { id: 'vitc', name: '비타민C', time: '점심', desc: '항산화와 면역 컨디션 관리에 좋습니다.' }
+      ]
+    }
+  ];
+
+  var PAIRINGS = [
+    { type: 'good', keys: ['철분', '비타민C'], title: '철분 + 비타민C', desc: '비타민C가 철분 흡수율을 크게 높여줘요. 함께 먹으면 최고 조합!' },
+    { type: 'good', keys: ['비타민D', '칼슘', '마그네슘'], title: '비타민D + 칼슘 + 마그네슘', desc: '비타민D가 칼슘 흡수를 돕고, 마그네슘이 뼈 정착을 도와줍니다.' },
+    { type: 'good', keys: ['오메가3', '루테인', '아스타잔틴'], title: '오메가3 + 루테인 · 아스타잔틴', desc: '셋 다 지용성이라 점심 식후에 같이 먹으면 흡수율이 올라가요.' },
+    { type: 'good', keys: ['콜라겐', '비타민C'], title: '콜라겐 + 비타민C', desc: '비타민C가 몸 안에서 콜라겐 합성될 때 꼭 필요한 도우미예요.' },
+    { type: 'good', keys: ['비타민B군', '마그네슘'], title: '비타민B군(아침) + 마그네슘(밤)', desc: '피로 회복 시너지! B군은 잠 깨울 수 있어 아침, 마그네슘은 자기 전에 드세요.' },
+    { type: 'warn', keys: ['철분', '칼슘', '마그네슘', '아연'], title: '철분 ↔ 칼슘 · 마그네슘 · 아연', desc: '흡수 통로가 겹쳐 서로 방해해요. 최소 2시간 이상 띄워서 드세요.' },
+    { type: 'warn', keys: ['칼슘', '아연'], title: '고함량 칼슘 ↔ 아연', desc: '칼슘이 많으면 아연 흡수가 떨어질 수 있어요. 아침/저녁으로 나누세요.' },
+    { type: 'warn', keys: ['비타민B군', '취침'], title: '비타민B군 ↔ 밤 시간 복용', desc: '에너지를 내는 성분이라 밤에 먹으면 잠이 안 올 수 있어요. 오전 추천!' },
+    { type: 'bad', keys: ['철분', '커피', '녹차'], title: '철분 ↔ 커피 · 녹차 · 홍차', desc: '카페인과 탄닌이 철분 흡수를 막아요. 최소 1~2시간 띄워 주세요.' },
+    { type: 'bad', keys: ['유산균', '항생제', '커피', '뜨거운물'], title: '유산균 ↔ 항생제 · 뜨거운 음료', desc: '뜨거운 물·커피는 유익균을 약하게 만들 수 있어 미지근한 물로 드세요.' },
+    { type: 'bad', keys: ['오메가3', '아스피린', '혈전약'], title: '오메가3 ↔ 혈전약·아스피린', desc: '혈액을 묽게 하는 작용이 겹칠 수 있으니 복용 전 의사 상담이 필요해요.' }
+  ];
+
+  /* Storage */
+  function isSelected(id) {
+    try { return localStorage.getItem(SEL_PREFIX + id) === '1'; } catch (e) { return false; }
+  }
+  function setSelected(id, on) {
+    try {
+      if (on) localStorage.setItem(SEL_PREFIX + id, '1');
+      else localStorage.removeItem(SEL_PREFIX + id);
+    } catch (e) {}
+  }
+  function getCustoms() {
+    var list = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(CUSTOM_PREFIX) === 0) {
+          var raw = localStorage.getItem(k);
+          if (raw) {
+            var obj = JSON.parse(raw);
+            if (obj && obj.id && obj.name) list.push(obj);
+          }
+        }
+      }
+    } catch (e) {}
+    return list;
+  }
+  function addCustom(name) {
+    var clean = (name || '').trim();
+    if (!clean) return;
+    // 카탈로그에 같은 이름 있으면 그걸 선택
+    for (var i = 0; i < CATALOG.length; i++) {
+      if (CATALOG[i].name.replace(/\s+/g, '') === clean.replace(/\s+/g, '')) {
+        setSelected(CATALOG[i].id, true);
+        showToast(CATALOG[i].name + ' 체크했어요!');
+        renderAll();
+        return;
+      }
+    }
+    var id = 'c_' + Date.now().toString(36);
+    var item = { id: id, name: clean, baseTime: '아침', reason: '직접 추가한 영양제 (아침 식후 기본 배치)' };
+    try {
+      localStorage.setItem(CUSTOM_PREFIX + id, JSON.stringify(item));
+      setSelected(id, true);
+    } catch (e) {}
+    showToast(clean + ' 추가하고 루틴에 반영했어요!');
+    renderAll();
+  }
+  function isCheckedToday(id) {
+    try { return localStorage.getItem(CHK_PREFIX + todayStr + '_' + id) === '1'; } catch (e) { return false; }
+  }
+  function toggleCheckToday(id) {
+    var next = !isCheckedToday(id);
+    try {
+      if (next) localStorage.setItem(CHK_PREFIX + todayStr + '_' + id, '1');
+      else localStorage.removeItem(CHK_PREFIX + todayStr + '_' + id);
+    } catch (e) {}
+    return next;
+  }
+
+  /* Toast */
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2000);
+  }
+
+  /* Smart Routine & Compatibility Engine */
+  function buildSmartPlan() {
+    var allItems = CATALOG.concat(getCustoms());
+    var picked = allItems.filter(function (it) { return isSelected(it.id); });
+    var has = {};
+    picked.forEach(function (it) { has[it.id] = it; });
+
+    // 각 아이템의 배정 시간대 계산 (상충 시 자동 분리!)
+    var assigned = picked.map(function (it) {
+      var time = it.baseTime;
+      var reason = it.reason;
+
+      // 철분과 아연이 둘 다 있으면 아연은 점심 식후로 띄움
+      if (it.id === 'zinc' && has.iron) {
+        time = '점심';
+        reason = '철분과 2시간 이상 띄우기 위해 점심 식후로 배치했어요';
+      }
+      // 철분과 종합비타민이 둘 다 있으면 종합비타민도 점심으로 띄움
+      if (it.id === 'multi' && has.iron) {
+        time = '점심';
+        reason = '철분 흡수 방해를 줄이려고 점심 식후로 띄워 배치했어요';
+      }
+      // 철분 + 비타민C가 같이 있으면 철분 안내에 시너지 표시
+      if (it.id === 'iron' && has.vitc) {
+        reason = '비타민C와 짝꿍! 공복이 부담스러우면 점심 식후에 비타민C와 같이 드셔도 좋아요';
+      }
+      // 칼슘과 아연이 같이 있고 철분이 없으면 칼슘은 저녁, 아연은 아침 유지
+      if (it.id === 'calcium' && (has.iron || has.zinc)) {
+        time = '저녁';
+        reason = '철분·아연과 흡수 통로가 겹쳐 저녁 식후로 분리했어요';
+      }
+      return { id: it.id, name: it.name, time: time, reason: reason, isCustom: it.id.indexOf('c_') === 0 };
+    });
+
+    // 궁합 판정 생성
+    var verdicts = [];
+    if (picked.length >= 2) {
+      // 1. 잘 맞는 조합 (🟢)
+      if (has.iron && has.vitc) {
+        verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 철분 + 비타민C', body: '비타민C가 철분 흡수를 2배 이상 도와주는 환상의 조합이에요!' });
+      }
+      if (has.vitd && (has.calcium || has.magnesium)) {
+        verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 비타민D + 칼슘·마그네슘', body: '비타민D가 칼슘 흡수와 뼈 정착을 도와서 같이 챙기면 시너지가 아주 좋아요.' });
+      }
+      if (has.omega3 && (has.lutein || has.astaxanthin)) {
+        verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 오메가3 + 눈 영양제', body: '둘 다 지용성이라 점심 식후에 한 번에 드시면 흡수율이 올라가요.' });
+      }
+      if (has.collagen && has.vitc) {
+        verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 콜라겐 + 비타민C', body: '비타민C가 체내 콜라겐 합성을 도와 탄력 케어 시너지가 납니다.' });
+      }
+      if (has.vitb && has.magnesium) {
+        verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 비타민B군 + 마그네슘', body: '피로 회복 짝꿍! B군은 각성 때문에 아침, 마그네슘은 숙면용으로 자기 전에 배치했어요.' });
+      }
+      if (has.omega3 && has.coq10) {
+        verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 오메가3 + 코엔자임Q10', body: '지용성 혈행·항산화 시너지가 좋은 조합이에요.' });
+      }
+
+      // 2. 시간 띄우기 (🟡)
+      if (has.iron && (has.calcium || has.magnesium || has.zinc || has.multi)) {
+        verdicts.push({ kind: 'warn', head: '⏰ 시간 분리 배치 · 철분 ↔ 칼슘/마그네슘/아연', body: '같이 먹으면 서로 흡수를 방해해요! 그래서 철분은 아침 공복, 나머지는 점심·저녁·자기 전으로 자동 분리했어요.' });
+      }
+      if (has.calcium && has.zinc && !has.iron) {
+        verdicts.push({ kind: 'warn', head: '⏰ 시간 분리 배치 · 칼슘 ↔ 아연', body: '칼슘이 아연 흡수를 방해할 수 있어 아연은 아침, 칼슘은 저녁으로 나눴어요.' });
+      }
+      if (has.probiotic) {
+        verdicts.push({ kind: 'warn', head: '☕ 참고 · 유산균과 모닝커피', body: '유산균 드시고 뜨거운 커피는 30분~1시간 뒤에 드시는 게 유익균 보호에 좋아요.' });
+      }
+
+      // 3. 중복·과잉 주의 (🔴)
+      if (has.multi && (has.vitb || has.vitd || has.zinc || has.vitc || has.folate || has.biotin)) {
+        var dupNames = ['vitb', 'vitd', 'zinc', 'vitc', 'folate', 'biotin'].filter(function (k) { return !!has[k]; }).map(function (k) { return has[k].name; });
+        verdicts.push({ kind: 'bad', head: '⚠️ 성분 중복 체크 · 종합비타민 + ' + dupNames.join(', '), body: '종합비타민에 이미 들어있는 경우가 많아요. 하루 상한 섭취량이 넘지 않게 라벨 함량을 한 번 확인해 보세요.' });
+      }
+
+      if (!verdicts.length) {
+        verdicts.push({ kind: 'good', head: '✅ 무난하게 잘 맞는 조합이에요!', body: '고르신 영양제끼리 서로 흡수를 방해하거나 부딪히는 성분은 보이지 않아요. 시간표대로만 챙기시면 됩니다.' });
+      }
+    } else if (picked.length === 1) {
+      verdicts.push({ kind: 'good', head: '👍 첫 영양제 배정 완료', body: '다른 영양제도 추가하시면 서로 잘 맞는지, 띄워 먹어야 하는지 바로 비교해 드릴게요.' });
+    }
+
+    return { picked: assigned, verdicts: verdicts };
+  }
+
+  /* UI State */
+  var pickerOpen = true;
+  var pickerManuallyToggled = false;
+  var pickerBody = document.getElementById('pickerBody');
+  var togglePickerBtn = document.getElementById('togglePickerBtn');
+
+  function setPickerOpen(open) {
+    pickerOpen = open;
+    pickerBody.hidden = !open;
+    togglePickerBtn.textContent = open ? '접기' : '고르기 열기';
+  }
+  togglePickerBtn.addEventListener('click', function () {
+    pickerManuallyToggled = true;
+    setPickerOpen(!pickerOpen);
+  });
+  document.getElementById('editBtn').addEventListener('click', function () {
+    pickerManuallyToggled = true;
+    setPickerOpen(true);
+    document.getElementById('pickerCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  function renderAll() {
+    var plan = buildSmartPlan();
+    var picked = plan.picked;
+    var total = picked.length;
+
+    // 1개 이상 선택되었고 사용자가 수동으로 조작 안 했으면 접기 버튼 표시
+    togglePickerBtn.hidden = total === 0;
+
+    // Hero
+    var done = 0;
+    picked.forEach(function (it) { if (isCheckedToday(it.id)) done++; });
+    var pct = total ? Math.round((done / total) * 100) : 0;
+    document.getElementById('heroCount').textContent = done + ' / ' + total;
+    document.getElementById('heroPct').textContent = pct + '%';
+    document.getElementById('heroBar').style.width = pct + '%';
+    var sub = document.getElementById('heroSub');
+    if (!total) sub.textContent = '먹고 있는 영양제를 체크하면 루틴과 궁합이 바로 나와요';
+    else if (done === total) sub.textContent = '오늘 맞춤 루틴을 모두 챙기셨어요! 🎉';
+    else sub.textContent = (total - done) + '개 남았어요. 먹고 톡 눌러 체크해 주세요';
+
+    // Catalog + Custom chips
+    var chipWrap = document.getElementById('catalogChips');
+    chipWrap.innerHTML = '';
+    CATALOG.concat(getCustoms()).forEach(function (it) {
+      var on = isSelected(it.id);
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.textContent = (on ? '✓ ' : '') + it.name;
+      b.addEventListener('click', function () {
+        setSelected(it.id, !on);
+        renderAll();
+      });
+      chipWrap.appendChild(b);
+    });
+
+    // Verdicts
+    var vCard = document.getElementById('verdictCard');
+    var vList = document.getElementById('verdictList');
+    vList.innerHTML = '';
+    if (!total) {
+      vCard.hidden = true;
+    } else {
+      vCard.hidden = false;
+      document.getElementById('verdictCap').textContent = total + '종 분석 결과';
+      plan.verdicts.forEach(function (v) {
+        var row = document.createElement('div');
+        row.className = 'v-row v-' + v.kind;
+        var head = document.createElement('div');
+        head.className = 'v-head';
+        head.textContent = v.head;
+        var body = document.createElement('p');
+        body.className = 'v-body';
+        body.textContent = v.body;
+        row.appendChild(head);
+        row.appendChild(body);
+        vList.appendChild(row);
+      });
+    }
+
+    // Schedule
+    var sCard = document.getElementById('scheduleCard');
+    var sList = document.getElementById('scheduleList');
+    sList.innerHTML = '';
+    if (!total) {
+      sCard.hidden = true;
+    } else {
+      sCard.hidden = false;
+      TIME_ORDER.forEach(function (slot) {
+        var group = picked.filter(function (it) { return it.time === slot; });
+        if (!group.length) return;
+        var gEl = document.createElement('div');
+        gEl.className = 'time-group';
+        var lbl = document.createElement('p');
+        lbl.className = 'time-label';
+        lbl.textContent = TIME_LABELS[slot];
+        gEl.appendChild(lbl);
+
+        var rList = document.createElement('div');
+        rList.className = 'row-list';
+        group.forEach(function (it) {
+          var row = document.createElement('div');
+          row.className = 'supp-row';
+          var doneFlag = isCheckedToday(it.id);
+          row.setAttribute('data-done', doneFlag ? '1' : '0');
+          row.setAttribute('role', 'button');
+          row.setAttribute('tabindex', '0');
+
+          var box = document.createElement('span');
+          box.className = 'chk-box';
+          box.innerHTML = doneFlag ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' : '';
+
+          var info = document.createElement('div');
+          info.className = 'supp-info';
+          var nm = document.createElement('div');
+          nm.className = 'supp-name';
+          nm.textContent = it.name;
+          var rs = document.createElement('div');
+          rs.className = 'supp-reason';
+          rs.textContent = it.reason;
+          info.appendChild(nm);
+          info.appendChild(rs);
+
+          row.appendChild(box);
+          row.appendChild(info);
+          row.addEventListener('click', function () {
+            var now = toggleCheckToday(it.id);
+            renderAll();
+            if (now) showToast(it.name + ' 먹음 체크!');
+          });
+          rList.appendChild(row);
+        });
+        gEl.appendChild(rList);
+        sList.appendChild(gEl);
+      });
+    }
+
+    renderSymptoms();
+  }
+
+  document.getElementById('customForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var inp = document.getElementById('customName');
+    addCustom(inp.value);
+    inp.value = '';
+  });
+
+  /* Symptoms */
+  var activeSymptom = SYMPTOMS[0].key;
+  function renderSymptoms() {
+    var chips = document.getElementById('symptomChips');
+    var res = document.getElementById('symptomResult');
+    chips.innerHTML = '';
+    res.innerHTML = '';
+
+    SYMPTOMS.forEach(function (s) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.setAttribute('aria-pressed', activeSymptom === s.key ? 'true' : 'false');
+      b.textContent = s.label;
+      b.addEventListener('click', function () {
+        activeSymptom = s.key;
+        renderSymptoms();
+      });
+      chips.appendChild(b);
+    });
+
+    var cur = SYMPTOMS.filter(function (s) { return s.key === activeSymptom; })[0] || SYMPTOMS[0];
+    cur.recs.forEach(function (r) {
+      var card = document.createElement('div');
+      card.className = 'rec-card';
+      var head = document.createElement('div');
+      head.className = 'rec-head';
+      var nm = document.createElement('span');
+      nm.className = 'rec-name';
+      nm.textContent = r.name;
+      var tm = document.createElement('span');
+      tm.className = 'rec-time';
+      tm.textContent = r.time + ' 추천';
+      head.appendChild(nm);
+      head.appendChild(tm);
+
+      var desc = document.createElement('p');
+      desc.className = 'rec-desc';
+      desc.textContent = r.desc;
+
+      var already = isSelected(r.id);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-small';
+      btn.textContent = already ? '✓ 내 루틴에 들어 있어요' : '+ 내 루틴에 담고 궁합 보기';
+      if (already) btn.disabled = true;
+      btn.addEventListener('click', function () {
+        setSelected(r.id, true);
+        showToast(r.name + ' 담았어요! 루틴·궁합을 확인해 보세요.');
+        renderAll();
+      });
+
+      card.appendChild(head);
+      card.appendChild(desc);
+      card.appendChild(btn);
+      res.appendChild(card);
+    });
+  }
+
+  /* Pairings */
+  var activePairFilter = 'all';
+  var PAIR_FILTERS = [
+    { key: 'all', label: '전체' },
+    { key: 'good', label: '함께 시너지' },
+    { key: 'warn', label: '시간 띄우기' },
+    { key: 'bad', label: '피해야 할 조합' }
+  ];
+  function norm(s) { return (s || '').toLowerCase().replace(/\s+/g, ''); }
+  function renderPairings() {
+    var fWrap = document.getElementById('pairFilters');
+    var listWrap = document.getElementById('pairList');
+    var q = norm(document.getElementById('pairSearch').value);
+    fWrap.innerHTML = '';
+    listWrap.innerHTML = '';
+
+    PAIR_FILTERS.forEach(function (f) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.setAttribute('aria-pressed', activePairFilter === f.key ? 'true' : 'false');
+      b.textContent = f.label;
+      b.addEventListener('click', function () {
+        activePairFilter = f.key;
+        renderPairings();
+      });
+      fWrap.appendChild(b);
+    });
+
+    var filtered = PAIRINGS.filter(function (p) {
+      if (activePairFilter !== 'all' && p.type !== activePairFilter) return false;
+      if (!q) return true;
+      return norm(p.title + ' ' + p.desc + ' ' + p.keys.join(' ')).indexOf(q) !== -1;
+    });
+
+    if (!filtered.length) {
+      var empty = document.createElement('p');
+      empty.style.cssText = 'color:var(--quiet);font-size:13.5px;margin:8px 0;';
+      empty.textContent = '검색 결과가 없어요.';
+      listWrap.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach(function (p) {
+      var row = document.createElement('div');
+      row.className = 'pair-row';
+      var top = document.createElement('div');
+      top.className = 'pair-top';
+      var badge = document.createElement('span');
+      badge.className = 'pair-badge ' + (p.type === 'good' ? 'pb-good' : (p.type === 'warn' ? 'pb-warn' : 'pb-bad'));
+      badge.textContent = p.type === 'good' ? '잘 맞아요' : (p.type === 'warn' ? '2시간 간격' : '피하세요');
+      var title = document.createElement('span');
+      title.className = 'pair-title';
+      title.textContent = p.title;
+      top.appendChild(badge);
+      top.appendChild(title);
+
+      var desc = document.createElement('p');
+      desc.className = 'pair-desc';
+      desc.textContent = p.desc;
+
+      row.appendChild(top);
+      row.appendChild(desc);
+      listWrap.appendChild(row);
+    });
+  }
+  document.getElementById('pairSearch').addEventListener('input', renderPairings);
+
+  /* Tabs */
+  var tabBtns = [
+    { btn: document.getElementById('tabRoutine'), panel: document.getElementById('panelRoutine') },
+    { btn: document.getElementById('tabSymptom'), panel: document.getElementById('panelSymptom') },
+    { btn: document.getElementById('tabPairing'), panel: document.getElementById('panelPairing') }
+  ];
+  tabBtns.forEach(function (t, idx) {
+    t.btn.addEventListener('click', function () {
+      tabBtns.forEach(function (other, j) {
+        var on = idx === j;
+        other.btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        other.panel.hidden = !on;
+      });
+    });
+  });
+
+  renderAll();
+  renderPairings();
+})();
+</script>
+</body>
+</html>
