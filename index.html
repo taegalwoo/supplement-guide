@@ -311,6 +311,21 @@
     cursor: pointer;
   }
   .btn-small[disabled] { opacity: 0.55; cursor: default; }
+  .rec-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .btn-coupang {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 13px;
+    border-radius: 999px;
+    background: var(--red-soft);
+    color: var(--red);
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .btn-coupang:active { transform: scale(.97); }
 
   .pair-row { border-radius: 12px; padding: 12px; background: var(--fill); margin-bottom: 8px; }
   .pair-row:last-child { margin-bottom: 0; }
@@ -430,6 +445,7 @@
   </section>
 
   <p class="foot-note">일반적인 영양 정보 참고용이며, 복용 중인 약이나 질환이 있다면 의사·약사와 상담하세요.</p>
+  <p class="foot-note">이 페이지의 상품 추천 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -541,6 +557,25 @@
       ]
     }
   ];
+
+  // 쿠팡 파트너스 상품 단축 링크 (영양제 id → 링크)
+  var AFF_LINKS = {
+    vitb: 'https://link.coupang.com/a/jF0TfGfMmi',
+    magnesium: 'https://link.coupang.com/a/jF05j07PhI',
+    milkthistle: 'https://link.coupang.com/a/jF1hEeLv6j',
+    lutein: 'https://link.coupang.com/a/jF1n43bgKi',
+    omega3: 'https://link.coupang.com/a/jF1vuiaxdQ',
+    astaxanthin: 'https://link.coupang.com/a/jF1AyGtJiD',
+    collagen: 'https://link.coupang.com/a/jF1TUgvBW8',
+    vitc: 'https://link.coupang.com/a/jF1WLG73Dw',
+    glutathione: 'https://link.coupang.com/a/jF1ZuQlZi8',
+    probiotic: 'https://link.coupang.com/a/jF13ffzxca',
+    vitd: 'https://link.coupang.com/a/jF159TyetM',
+    calcium: 'https://link.coupang.com/a/jF2jaoFlN6',
+    zinc: 'https://link.coupang.com/a/jF2Fg6oVau',
+    theanine: 'https://link.coupang.com/a/jF2Ip9WRVc',
+    msm: 'https://link.coupang.com/a/jF2KXV1o0i'
+  };
 
   var PAIRINGS = [
     { type: 'good', keys: ['철분', '비타민C'], title: '철분 + 비타민C', desc: '비타민C가 철분 흡수율을 크게 높여줘요. 함께 먹으면 최고 조합!' },
@@ -910,9 +945,23 @@
         renderAll();
       });
 
+      var actions = document.createElement('div');
+      actions.className = 'rec-actions';
+      actions.appendChild(btn);
+      var affLink = AFF_LINKS[r.id];
+      if (affLink) {
+        var coupangLink = document.createElement('a');
+        coupangLink.className = 'btn-coupang';
+        coupangLink.href = affLink;
+        coupangLink.target = '_blank';
+        coupangLink.rel = 'noopener noreferrer';
+        coupangLink.textContent = '쿠팡 최저가 보기';
+        actions.appendChild(coupangLink);
+      }
+
       card.appendChild(head);
       card.appendChild(desc);
-      card.appendChild(btn);
+      card.appendChild(actions);
       res.appendChild(card);
     });
   }
