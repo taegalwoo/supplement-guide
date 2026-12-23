@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
 <meta property="og:title" content="영양제 루틴·궁합 계산기">
 <meta property="og:description" content="먹고 있는 영양제를 체크하면 궁합 판정과 시간대별 복용 루틴을 자동으로 짜드려요">
+<meta name="color-scheme" content="light dark">
 <title>💊 영양제 루틴·궁합</title>
 <style>
   :root {
@@ -284,6 +284,22 @@
   .supp-info { flex: 1 1 auto; min-width: 0; }
   .supp-name { font-size: 15px; font-weight: 700; }
   .supp-reason { font-size: 12px; color: var(--quiet); margin-top: 2px; }
+  .supp-caution { font-size: 11.5px; color: var(--amber); margin-top: 3px; line-height: 1.4; }
+  .auto-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--green-soft);
+    color: var(--green);
+    font-size: 10.5px;
+    font-weight: 800;
+    vertical-align: 1px;
+    white-space: nowrap;
+  }
+  .match-hint { margin: 6px 2px 0; font-size: 12px; line-height: 1.4; color: var(--quiet); }
+  .match-hint.on { color: var(--green); font-weight: 700; }
+  .match-hint.off { color: var(--quiet); }
 
   /* Symptom & Pairings */
   .rec-card {
@@ -311,6 +327,7 @@
     cursor: pointer;
   }
   .btn-small[disabled] { opacity: 0.55; cursor: default; }
+
   .rec-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .btn-coupang {
     display: inline-flex;
@@ -396,9 +413,10 @@
         <p style="margin:0 0 10px;font-size:13px;color:var(--quiet);">톡톡 체크하면 시간대별 맞춤 루틴과 궁합 O/X가 바로 계산돼요.</p>
         <div class="chip-wrap" id="catalogChips"></div>
         <form class="add-custom" id="customForm">
-          <input class="inp" id="customName" type="text" placeholder="목록에 없으면 직접 입력 (예: 홍삼, 쏘팔메토)">
+          <input class="inp" id="customName" type="text" autocomplete="off" placeholder="직접 입력 (예: 타마플렉스, 홍삼, 쏘팔메토)">
           <button class="btn-main" type="submit">추가</button>
         </form>
+        <div class="match-hint" id="matchHint" aria-live="polite"></div>
       </div>
     </div>
 
@@ -591,6 +609,256 @@
     { type: 'bad', keys: ['오메가3', '아스피린', '혈전약'], title: '오메가3 ↔ 혈전약·아스피린', desc: '혈액을 묽게 하는 작용이 겹칠 수 있으니 복용 전 의사 상담이 필요해요.' }
   ];
 
+  /* Keyword Dictionary — 직접 입력한 영양제를 서버·AI 없이 브라우저 안에서 자동 분석 */
+  var FALLBACK_REASON = '아침 식후 기본 배치 · 일반 분류 외 제품이에요 — 식후 물과 함께 드시고, 복용 중인 약이 있으면 성분표를 확인하세요';
+  var TIME_SHORT = { '공복': '아침 공복', '아침': '아침 식후', '점심': '점심 식후', '저녁': '저녁 식후', '취침전': '취침 전' };
+
+  var SUPP_DICT = [
+    /* 관절·연골 */
+    { key: 'tamaflex', name: '타마플렉스', kw: ['타마플렉스', '타마린드'], time: '아침', tags: ['joint', 'anticoag', 'vitdk', 'curcumin'],
+      desc: '타마린드 씨앗 + 강황(커큐민) 복합물 — 식약처 개별인정형 관절·연골 건강 원료',
+      caution: '속쓰림·위장장애를 줄이려 식후에 드세요. 수술 전후나 항응고제·항혈소판제 복용 중이면 의사·약사와 상담하세요. 비타민D·K가 함께 든 제품은 다른 영양제와 중복될 수 있어요.' },
+    { key: 'curcumin', name: '커큐민', kw: ['커큐민', '강황', '울금'], time: '아침', tags: ['joint', 'anticoag', 'curcumin'],
+      desc: '강황에서 뽑은 항산화 성분(커큐민) — 관절·염증 반응 관리에 많이 쓰여요',
+      caution: '위장 자극을 줄이려 식후에 드세요. 항응고제·항혈소판제 복용 중이거나 수술 전후라면 의사·약사와 상담하고, 담석·담도 질환이 있으면 주의하세요.' },
+    { key: 'boswellia', name: '보스웰리아', kw: ['보스웰리아', '보스웰릭산'], time: '저녁', tags: ['joint', 'anticoag'],
+      desc: '유향나무 추출물(보스웰릭산) — 관절·연골 건강 보조에 쓰이는 성분',
+      caution: '식후에 드시면 위장 부담이 적어요. 항응고제·항혈소판제 복용 중이거나 수술 전후면 의사·약사와 상담하세요.' },
+    { key: 'msm', name: 'MSM', kw: ['msm', '엠에스엠', '식이유황'], time: '저녁', cat: 'msm', tags: ['joint'],
+      desc: '식이유황(MSM) — 관절·연골 건강 보조 성분이에요',
+      caution: '식후에 드시면 위장 부담이 적어요. 항응고제·항혈소판제 복용 중이거나 수술 전후면 의사·약사와 상담하세요.' },
+    { key: 'chondroitin', name: '콘드로이친', kw: ['콘드로이친', '콘드로이틴', '콘드로이친황산'], time: '저녁', tags: ['joint', 'chondroitin', 'anticoag', 'seafood'],
+      desc: '연골 구성 성분인 콘드로이친 황산 — 관절·연골 건강 보조에 쓰여요',
+      caution: '식후에 드세요. 해산물(새우·게 등) 알레르기가 있으면 원료를 확인하고, 항응고제 복용 중이면 의사·약사와 상담하세요.' },
+    { key: 'glucosamine', name: '글루코사민', kw: ['글루코사민', '글루코사민황산'], time: '저녁', tags: ['joint', 'glucosamine', 'anticoag', 'seafood'],
+      desc: '연골·관절 건강 보조 성분(아미노당) — 콘드로이친과 함께 많이 써요',
+      caution: '식후에 드시면 위장 부담이 적어요. 새우·게 등 해산물 알레르기가 있으면 원료를 확인하고, 항응고제 복용 중이거나 혈당 관리 중이면 의사·약사와 상담하세요.' },
+
+    /* 지용성 오일 · 눈 */
+    { key: 'hempseed', name: '대마종자유', kw: ['대마종자유', '대마씨앗', '대마씨오일', '햄프씨드', '햄프시드', '햄프오일'], time: '아침', tags: ['omega_oil'],
+      desc: '대마 씨앗에서 짠 식물성 오일 — 오메가3·6·9 지방산이 들어 있어요 (CBD와는 다른 제품)',
+      caution: '기름 성분이라 식사 직후에 드시면 흡수가 좋아요. 항응고제·항혈소판제를 복용하거나 수술 전후라면 의사·약사와 상담하세요.' },
+    { key: 'omega3', name: '오메가3', kw: ['오메가3', '오메가쓰리', '피쉬오일', '어유', '알티지오메가3'], time: '점심', cat: 'omega3', tags: ['omega_oil', 'omega3'],
+      desc: 'EPA·DHA 오메가3 지방산(지용성) — 혈행·눈·혈중 중성지질 관리 보조',
+      caution: '지용성이라 식후에 드세요. 항응고제·아스피린 복용 중이거나 수술 전후에는 의사·약사와 상담하세요.' },
+    { key: 'lutein', name: '루테인', kw: ['루테인', '루테인지아잔틴'], time: '점심', cat: 'lutein', tags: ['eye', 'lutein'],
+      desc: '눈 황반 색소 성분(지용성) — 눈 피로·황반 건강 관리에 쓰여요',
+      caution: '지용성이라 식후에 드세요. 피부가 노랗게 보일 수 있지만 대부분 해롭지 않아요.' },
+    { key: 'zeaxanthin', name: '지아잔틴', kw: ['지아잔틴', '제아잔틴'], time: '점심', tags: ['eye'],
+      desc: '루테인과 함께 황반을 구성하는 눈 영양 성분(지용성)',
+      caution: '식후에 드세요. 루테인 제품과 성분이 겹칠 수 있어 라벨 함량을 확인하세요.' },
+    { key: 'astaxanthin', name: '아스타잔틴', kw: ['아스타잔틴', '아스타크산틴'], time: '점심', cat: 'astaxanthin', tags: ['eye'],
+      desc: '해조에서 뽑은 항산화 성분(지용성) — 눈 피로·피부 항산화 케어에 쓰여요',
+      caution: '지용성이라 식후에 드세요. 항응고제 복용 중이면 의사·약사와 상담하세요.' },
+
+    /* 비타민B 일반의약품 */
+    { key: 'aronia', name: '아로나민', kw: ['아로나민', '아로나민골드', '아로나민프리미엄', '아로나민실버'], time: '아침', tags: ['bcomplex', 'vitc'],
+      desc: '활성형 비타민 B군 + C·E가 든 일반의약품 — 피로 회복·에너지 대사를 도와요',
+      caution: '오전 식후에 드시고 커피는 1시간 정도 띄우세요. 다른 종합비타민·비타민B 제품과 성분이 겹칠 수 있어요. 아로나민골드정에는 부형제로 소량의 유당이 들어 있어요.' },
+    { key: 'vitamax', name: '비맥스', kw: ['비맥스', '비맥스메타', '비맥스엑티브'], time: '아침', tags: ['bcomplex', 'vitc'],
+      desc: '활성형 비타민 B군 + C·E 등이 든 일반의약품 — 피로 회복·에너지 대사 보조',
+      caution: '오전 식후에 드시고 커피는 1시간 정도 띄우세요. 다른 종합비타민·비타민B 제품과 성분이 겹칠 수 있어요.' },
+    { key: 'impactamin', name: '임팩타민', kw: ['임팩타민'], time: '아침', tags: ['bcomplex', 'vitc'],
+      desc: '활성형 비타민 B군 + C 등이 든 일반의약품 — 피로 회복·에너지 대사 보조',
+      caution: '오전 식후에 드시고 커피는 1시간 정도 띄우세요. 다른 종합비타민·비타민B 제품과 성분이 겹칠 수 있어요.' },
+    { key: 'benfovel', name: '벤포벨', kw: ['벤포벨'], time: '아침', tags: ['bcomplex', 'vitc'],
+      desc: '활성형 비타민 B군이 든 일반의약품 — 피로 회복·에너지 대사 보조',
+      caution: '오전 식후에 드시고 커피는 1시간 정도 띄우세요. 다른 종합비타민·비타민B 제품과 성분이 겹칠 수 있어요.' },
+    { key: 'vitb', name: '비타민B군', kw: ['비타민b', '비타민b군', '비타민b컴플렉스', '비콤플렉스', '비타민비'], time: '아침', cat: 'vitb', tags: ['bcomplex'],
+      desc: '비타민 B1·B2·B6·B12 등이 함께 든 수용성 비타민 — 에너지 대사·피로 회복 보조',
+      caution: '밤에 먹으면 잠이 안 올 수 있어 오전에 드세요. 커피는 1시간 정도 띄우세요.' },
+
+    /* 간·피부·이너뷰티 */
+    { key: 'milkthistle', name: '밀크씨슬', kw: ['밀크씨슬', '밀크시슬', '실리마린'], time: '점심', cat: 'milkthistle', tags: ['liver'],
+      desc: '실리마린(밀크씨슬 추출물) — 간 건강 보조로 가장 많이 챙기는 성분이에요',
+      caution: '식후에 드세요. 위장 불편이 있을 수 있고, 항응고제 복용 중이면 의사·약사와 상담하세요.' },
+    { key: 'glutathione', name: '글루타치온', kw: ['글루타치온', '글루타티온', '글루타치온리포좀'], time: '아침', cat: 'glutathione', tags: ['glutathione', 'skin', 'antioxidant'],
+      desc: '체내 항산화 물질인 글루타치온 — 피부 컨디션·항산화 관리에 쓰여요',
+      caution: '아침 공복 또는 식후에 꾸준히 드세요. 항암제 등 복용 중인 약이 있으면 의사·약사와 상담하세요.' },
+    { key: 'collagen', name: '콜라겐', kw: ['콜라겐', '저분자콜라겐', '피쉬콜라겐'], time: '취침전', cat: 'collagen', tags: ['collagen', 'skin'],
+      desc: '피부·관절·모발의 구성 성분 — 비타민C와 함께 먹으면 합성을 도와요',
+      caution: '어류·돼지 등 원료에 따라 알레르기가 있을 수 있으니 원료를 확인하세요.' },
+    { key: 'hyaluronic', name: '히알루론산', kw: ['히알루론산', '히아루론산', '히알루론'], time: '아침', tags: ['skin'],
+      desc: '피부·관절·눈의 수분을 잡아 주는 성분 — 이너뷰티로 많이 써요',
+      caution: '식후 물과 함께 드세요. 다른 약을 복용 중이면 약사에게 중복 성분이 없는지 확인하세요.' },
+    { key: 'elastin', name: '엘라스틴', kw: ['엘라스틴'], time: '아침', tags: ['skin'],
+      desc: '피부 탄력을 담당하는 단백질 성분 — 콜라겐과 함께 이너뷰티로 쓰여요',
+      caution: '원료(어류 등) 알레르기가 있으면 확인하세요.' },
+    { key: 'biotin', name: '비오틴', kw: ['비오틴'], time: '아침', cat: 'biotin', tags: ['biotin'],
+      desc: '비타민B7 — 피부·모발·손톱 케어로 많이 챙기는 성분',
+      caution: '다른 비타민B·종합비타민 제품과 겹칠 수 있어요. 고용량을 오래 먹으면 일부 혈액검사 수치에 영향을 줄 수 있으니 검사 전에는 의료진에게 알리세요.' },
+    { key: 'folate', name: '엽산', kw: ['엽산', '폴산', '활성엽산'], time: '아침', cat: 'folate', tags: ['folate'],
+      desc: '세포 분열·혈액 생성에 필요한 비타민B9 — 임신 준비·빈혈 예방·호모시스테인 관리에 쓰여요',
+      caution: '다른 종합비타민·비타민B 제품과 중복될 수 있어요. 비타민B12 결핍을 가릴 수 있어 고용량은 의사와 상담하세요.' },
+    { key: 'beeryeast', name: '맥주효모', kw: ['맥주효모', '맥주효모균'], time: '아침', tags: ['bcomplex', 'skin'],
+      desc: '비타민B군·단백질이 풍부한 맥주효모 — 모발·손톱·피부 케어로 많이 챙겨요',
+      caution: '효모 알레르기나 통풍(퓨린)이 있으면 주의하세요. 수분을 충분히 드세요.' },
+
+    /* 혈행·콜레스테롤 */
+    { key: 'coq10', name: '코엔자임Q10', kw: ['코엔자임q10', '코엔자임', '코큐텐', 'coq10'], time: '아침', cat: 'coq10', tags: ['coq10', 'fatty_blood'],
+      desc: '세포 에너지 대사에 필요한 항산화 성분(지용성) — 혈압·혈행 보조로도 쓰여요',
+      caution: '지용성이라 식후에 드세요. 혈압약·와파린 등을 복용 중이면 의사·약사와 상담하세요.' },
+    { key: 'redyeast', name: '홍국', kw: ['홍국', '홍국쌀', '홍국추출물', '레드이스트라이스'], time: '저녁', tags: ['fatty_blood', 'anticoag'],
+      desc: '홍국(붉은 누룩) — 콜레스테롤 조절 보조에 쓰이는 성분이에요',
+      caution: '간 수치·근육통에 주의하세요. 스타틴 계열 약·항응고제·자몽주스와 함께 쓰면 상호작용이 있을 수 있어 의사·약사와 상담하고, 임신·수유 중에는 피하세요.' },
+    { key: 'nattokinase', name: '나토키나제', kw: ['나토키나제', '낫토키나제', '나토', '낫토'], time: '저녁', tags: ['fatty_blood', 'anticoag'],
+      desc: '낫토 발효 성분(나토키나제) — 혈행·혈압 보조로 쓰여요',
+      caution: '혈액을 묽게 하는 작용이 있어 항응고제·항혈소판제 복용 중이거나 수술 전후에는 의사·약사와 상담하세요.' },
+
+    /* 두뇌·수면 */
+    { key: 'ps', name: '포스파티딜세린', kw: ['포스파티딜세린'], time: '저녁', tags: ['sleep', 'brain'],
+      desc: '세포막 성분인 포스파티딜세린 — 기억·집중력, 스트레스 완화 보조로 쓰여요',
+      caution: '저녁 식후나 취침 전에 드세요. 항응고제·혈압약 복용 중이면 의사·약사와 상담하세요.' },
+    { key: 'theanine', name: '테아닌', kw: ['테아닌', '엘테아닌', 'l테아닌'], time: '취침전', cat: 'theanine', tags: ['sleep'],
+      desc: '녹차에 든 아미노산(테아닌) — 긴장 완화와 편안한 수면에 쓰여요',
+      caution: '졸음이 올 수 있으면 운전·기계 조작 전에는 주의하세요. 혈압약 복용 중이면 의사·약사와 상담하세요.' },
+    { key: 'tryptophan', name: '트립토판', kw: ['트립토판', '엘트립토판', 'l트립토판'], time: '취침전', tags: ['sleep'],
+      desc: '수면 호르몬(세로토닌·멜라토닌)의 원료가 되는 아미노산 — 수면·긴장 완화에 쓰여요',
+      caution: '수면제·항우울제(SSRI 등)와 함께 쓰면 졸림이 커질 수 있어 의사·약사와 상담하세요.' },
+    { key: 'melatonin', name: '멜라토닌', kw: ['멜라토닌'], time: '취침전', tags: ['sleep'],
+      desc: '수면 리듬을 조절하는 호르몬 성분 — 잠드는 데 도움을 줄 수 있어요',
+      caution: '취침 30~60분 전에 드시고 운전·기계 조작은 피하세요. 수면제·항우울제 복용 중이거나 임신·수유 중이면 의사와 상담하세요.' },
+    { key: 'tartcherry', name: '타트체리', kw: ['타트체리', '타르트체리'], time: '취침전', tags: ['sleep'],
+      desc: '체리에 든 천연 멜라토닌·항산화 성분 — 수면 리듬 관리에 쓰여요',
+      caution: '취침 전에 드세요. 수면제 복용 중이면 졸림이 커질 수 있어 의사·약사와 상담하세요.' },
+
+    /* 효소 */
+    { key: 'enzyme', name: '소화효소', kw: ['소화효소', '카무트효소', '파로효소', '다이제스트', '소화제', '효소'], time: '점심', tags: ['enzyme'],
+      desc: '탄수화물·단백질·지방을 분해하는 소화효소 — 식사 바로 직전이나 식사 중에 드세요',
+      caution: '곡물효소(카무트·파로 등)는 밀·글루텐이 들어 있을 수 있어 글루텐 민감자는 원료를 확인하세요. 췌장·소화기 질환이 있으면 의사와 상담하세요.' },
+
+    /* 운동·다이어트 */
+    { key: 'arginine', name: '아르기닌', kw: ['아르기닌', '엘아르기닌', 'l아르기닌'], time: '공복', tags: ['diet'],
+      desc: '혈관 확장 물질(산화질소)의 원료가 되는 아미노산 — 운동 전·활력 보조로 쓰여요',
+      caution: '공복에 속이 불편하면 식후로 옮기세요. 헤르페스(입술 포진)가 잦거나 혈압약·혈관확장제 복용 중이면 의사·약사와 상담하세요.' },
+    { key: 'carnitine', name: '카르니틴', kw: ['카르니틴', '엘카르니틴', 'l카르니틴', '아세틸l카르니틴'], time: '아침', tags: ['diet'],
+      desc: '지방산을 에너지로 바꾸는 데 필요한 아미노산 — 운동·체지방 관리 보조로 쓰여요',
+      caution: '위장 불편이 있으면 식후에 드세요. 갑상선 질환·항응고제 복용 중이면 의사·약사와 상담하세요.' },
+    { key: 'cla', name: 'CLA', kw: ['cla', '컨쥬게이티드리놀레산'], time: '아침', tags: ['diet'],
+      desc: '공액리놀레산(CLA) — 체지방 관리·운동 보조로 쓰이는 지방산이에요',
+      caution: '식후에 드세요. 위장 불편·혈당 변화가 있을 수 있어 당뇨약 복용 중이면 의사·약사와 상담하세요.' },
+    { key: 'garcinia', name: '가르시니아', kw: ['가르시니아', '가르시니아캄보지아', '가르시니아추출물'], time: '아침', tags: ['diet'],
+      desc: '가르시니아 캄보지아 추출물(HCA) — 식욕·탄수화물 대사 보조로 쓰여요',
+      caution: '식사 20~30분 전에 드세요. 속쓰림·두통이 있을 수 있고, 당뇨약·혈압약 복용 중이거나 간 질환이 있으면 의사·약사와 상담하세요.' },
+    { key: 'sisus', name: '시서스', kw: ['시서스'], time: '아침', tags: ['diet'],
+      desc: '시서스 추출물 — 체중·체지방 관리 보조로 많이 찾는 성분이에요',
+      caution: '식후 물과 함께 드세요. 위장 불편이나 졸림이 있을 수 있고, 당뇨약·갑상선약 복용 중이면 의사·약사와 상담하세요.' },
+
+    /* 남성·활력·면역 */
+    { key: 'sawpalmetto', name: '쏘팔메토', kw: ['쏘팔메토', '소팔메토', '쏘팔메트', '쏘팔메또'], time: '아침', tags: ['prostate', 'anticoag'],
+      desc: '톱야자 열매 추출물 — 남성 전립선 건강 보조로 많이 쓰여요',
+      caution: '식후에 드세요. 항응고제 복용 중이거나 수술 전후에는 의사·약사와 상담하세요.' },
+    { key: 'maca', name: '마카', kw: ['마카', '페루마카'], time: '아침', tags: ['energy'],
+      desc: '페루 안데스 뿌리 채소(마카) — 활력·호르몬 균형 보조로 쓰여요',
+      caution: '갑상선 질환(요오드 민감)이나 호르몬 관련 질환이 있으면 의사와 상담하세요.' },
+    { key: 'redginseng', name: '홍삼', kw: ['홍삼', '홍삼정', '홍삼스틱', '홍삼추출물', '인삼'], time: '아침', tags: ['immune', 'anticoag'],
+      desc: '홍삼 사포닌(진세노사이드) — 면역·피로 회복·활력 보조로 많이 챙겨요',
+      caution: '아침 식후에 드세요 (밤에는 잠이 안 올 수 있어요). 항응고제·혈압약·당뇨약 복용 중이거나 수술 전후에는 의사·약사와 상담하세요.' },
+    { key: 'blackgarlic', name: '흑마늘', kw: ['흑마늘', '흑마늘진액'], time: '아침', tags: ['immune', 'anticoag'],
+      desc: '숙성한 흑마늘 — 항산화·면역·혈행 보조로 쓰여요',
+      caution: '속이 쓰리면 식후에 드세요. 항응고제 복용 중이거나 수술 전후에는 의사·약사와 상담하세요.' },
+    { key: 'propolis', name: '프로폴리스', kw: ['프로폴리스'], time: '아침', tags: ['immune'],
+      desc: '벌집에서 얻는 수지 성분 — 항산화·면역·목 관리 보조로 쓰여요',
+      caution: '벌 제품·꿀 알레르기가 있으면 피하세요. 식후에 물과 함께 드세요.' },
+    { key: 'colostrum', name: '초유', kw: ['초유', '초유단백질'], time: '공복', tags: ['immune'],
+      desc: '초유 단백질·면역 성분 — 면역·장 건강 보조로 쓰여요',
+      caution: '우유 단백질 알레르기가 있으면 확인하세요. 미지근한 물과 함께 드세요.' },
+    { key: 'albumin', name: '알부민', kw: ['알부민'], time: '공복', tags: ['protein'],
+      desc: '혈청 알부민 성분 보충 제품 — 영양·단백질 보충 용도로 쓰여요',
+      caution: '신장·간 질환 또는 단백질 제한이 있다면 의사와 상담하세요.' },
+    { key: 'lecithin', name: '레시틴', kw: ['레시틴', '대두레시틴', '난황레시틴'], time: '아침', tags: ['brain'],
+      desc: '대두·난황에서 뽑은 인지질 — 기억·혈행·두뇌 건강 보조로 쓰여요',
+      caution: '대두·계란 알레르기가 있으면 원료를 확인하세요.' },
+    { key: 'inositol', name: '이노시톨', kw: ['이노시톨', '미오이노시톨', '마이오이노시톨'], time: '아침', tags: ['brain'],
+      desc: '세포 신호 전달에 관여하는 비타민B 유사 물질 — 생리 주기·기분·인슐린 감수성 보조로 쓰여요',
+      caution: '당뇨약 복용 중이면 혈당이 내려갈 수 있어 의사·약사와 상담하세요.' },
+    { key: 'probiotic', name: '유산균', kw: ['유산균', '프로바이오틱스', '락토바실러스', '비피더스', 'lgg', 'lp299v', 'lp299'], time: '공복', cat: 'probiotic', tags: ['probiotic'],
+      desc: '유익균 균주(LGG·LP299v 등) — 장 건강·배변·면역 보조로 쓰여요',
+      caution: '아침 공복에 미지근한 물과 드시고 뜨거운 커피·물은 30분~1시간 뒤에 드세요. 면역저하·중증 질환이 있거나 항생제 복용 중이면 의사와 상담하세요.' },
+
+    /* 기본 목록으로 이어지는 이름들 */
+    { key: 'multi', name: '종합비타민', kw: ['종합비타민', '멀티비타민'], time: '아침', cat: 'multi', tags: ['multi'],
+      desc: '비타민·미네랄을 한 번에 담은 제품 — 아침 식후에 드세요',
+      caution: '다른 단일 비타민제와 성분이 겹치지 않게 라벨을 확인하세요.' },
+    { key: 'vitd', name: '비타민D', kw: ['비타민d', '비타민d3', '비타민디'], time: '아침', cat: 'vitd', tags: ['vitd'],
+      desc: '뼈·면역에 필요한 지용성 비타민 — 식사 직후에 흡수가 좋아요',
+      caution: '고용량을 오래 복용하면 혈중 농도를 확인하는 게 좋아요.' },
+    { key: 'vitc', name: '비타민C', kw: ['비타민c', '비타민씨', '메가도스'], time: '점심', cat: 'vitc', tags: ['vitc'],
+      desc: '수용성 항산화 비타민 — 철분 흡수와 콜라겐 합성을 도와요',
+      caution: '공복에는 속이 쓰릴 수 있어 식후에 드세요.' },
+    { key: 'calcium', name: '칼슘', kw: ['칼슘'], time: '저녁', cat: 'calcium', tags: ['calcium'],
+      desc: '뼈·치아를 만드는 미네랄 — 식사 직후에 흡수가 좋아요',
+      caution: '철분·아연과는 2시간 이상 띄우세요.' },
+    { key: 'magnesium', name: '마그네슘', kw: ['마그네슘'], time: '취침전', cat: 'magnesium', tags: ['magnesium'],
+      desc: '근육·신경 이완과 숙면에 도움을 주는 미네랄',
+      caution: '설사를 일으킬 수 있어 위장이 예민하면 식후에 드세요.' },
+    { key: 'zinc', name: '아연', kw: ['아연'], time: '아침', cat: 'zinc', tags: ['zinc'],
+      desc: '면역 기능과 세포 성장에 필요한 미네랄',
+      caution: '공복에 먹으면 울렁거릴 수 있어 꼭 식후에 드세요.' },
+    { key: 'iron', name: '철분', kw: ['철분', '헴철', '훼로바이트'], time: '공복', cat: 'iron', tags: ['iron'],
+      desc: '산소를 운반하는 헤모글로빈의 원료 — 공복 흡수가 좋아요',
+      caution: '속이 쓰리면 식후에 비타민C와 함께 드시고, 커피·녹차와는 1~2시간 띄우세요.' }
+  ];
+
+  var CAT_TAGS = {
+    probiotic: ['probiotic'],
+    iron: ['iron'],
+    vitb: ['bcomplex'],
+    vitd: ['vitd'],
+    multi: ['multi'],
+    zinc: ['zinc'],
+    coq10: ['coq10', 'fatty_blood'],
+    folate: ['folate'],
+    biotin: ['biotin'],
+    glutathione: ['glutathione', 'skin', 'antioxidant'],
+    omega3: ['omega_oil', 'omega3'],
+    lutein: ['eye', 'lutein'],
+    astaxanthin: ['eye'],
+    vitc: ['vitc'],
+    milkthistle: ['liver'],
+    calcium: ['calcium'],
+    msm: ['joint'],
+    collagen: ['collagen', 'skin'],
+    magnesium: ['magnesium'],
+    theanine: ['sleep']
+  };
+  CATALOG.forEach(function (c) { c.tags = CAT_TAGS[c.id] || []; });
+
+  function matchNorm(s) {
+    return (s || '').toLowerCase().replace(/[\s\-_.·()（）\[\]\/,+]/g, '');
+  }
+  function matchDict(name) {
+    var n = matchNorm(name);
+    if (!n) return null;
+    var best = null, bestLen = 0;
+    for (var i = 0; i < SUPP_DICT.length; i++) {
+      var d = SUPP_DICT[i];
+      for (var j = 0; j < d.kw.length; j++) {
+        var k = matchNorm(d.kw[j]);
+        if (k && n.indexOf(k) !== -1 && k.length > bestLen) {
+          best = d;
+          bestLen = k.length;
+        }
+      }
+    }
+    return best;
+  }
+  function decorateCustom(c) {
+    var d = matchDict(c.name);
+    if (d) {
+      return {
+        id: c.id, name: c.name, baseTime: d.time, reason: d.desc,
+        caution: d.caution || '', tags: d.tags || [], dictKey: d.key,
+        autoMatched: true, isCustom: true
+      };
+    }
+    var fallback = (c.reason && c.reason.indexOf('직접 추가한 영양제') === -1) ? c.reason : FALLBACK_REASON;
+    return {
+      id: c.id, name: c.name, baseTime: c.baseTime || '아침', reason: fallback,
+      caution: '', tags: [], dictKey: '', autoMatched: false, isCustom: true
+    };
+  }
+
   /* Storage */
   function isSelected(id) {
     try { return localStorage.getItem(SEL_PREFIX + id) === '1'; } catch (e) { return false; }
@@ -617,26 +885,87 @@
     } catch (e) {}
     return list;
   }
+  function findCatalog(id) {
+    for (var i = 0; i < CATALOG.length; i++) {
+      if (CATALOG[i].id === id) return CATALOG[i];
+    }
+    return null;
+  }
   function addCustom(name) {
     var clean = (name || '').trim();
     if (!clean) return;
-    // 카탈로그에 같은 이름 있으면 그걸 선택
+    var nclean = matchNorm(clean);
+    // 1) 기본 목록에 같은 이름이 있으면 그 항목을 체크
     for (var i = 0; i < CATALOG.length; i++) {
-      if (CATALOG[i].name.replace(/\s+/g, '') === clean.replace(/\s+/g, '')) {
+      if (matchNorm(CATALOG[i].name) === nclean) {
+        var wasOn = isSelected(CATALOG[i].id);
         setSelected(CATALOG[i].id, true);
-        showToast(CATALOG[i].name + ' 체크했어요!');
+        showToast(wasOn ? CATALOG[i].name + '은 이미 체크돼 있어요' : '✨ ' + CATALOG[i].name + ' 자동 매칭 · 루틴에 체크했어요');
+        renderAll();
+        return;
+      }
+    }
+    // 2) 이미 추가한 항목과 같은 이름이면 그 항목을 체크
+    var customs = getCustoms();
+    for (var ci = 0; ci < customs.length; ci++) {
+      if (matchNorm(customs[ci].name) === nclean) {
+        setSelected(customs[ci].id, true);
+        showToast(customs[ci].name + '은 이미 추가돼 있어요');
+        renderAll();
+        return;
+      }
+    }
+    // 3) 키워드 사전 매칭 — 기본 목록으로 이어지는 이름이면 기본 항목을 체크
+    var d = matchDict(clean);
+    if (d && d.cat) {
+      var catItem = findCatalog(d.cat);
+      if (catItem) {
+        setSelected(catItem.id, true);
+        showToast('✨ ' + catItem.name + ' 자동 매칭 · ' + TIME_SHORT[d.time] + '에 체크했어요');
         renderAll();
         return;
       }
     }
     var id = 'c_' + Date.now().toString(36);
-    var item = { id: id, name: clean, baseTime: '아침', reason: '직접 추가한 영양제 (아침 식후 기본 배치)' };
+    var item;
+    if (d) {
+      item = { id: id, name: clean, baseTime: d.time, reason: d.desc };
+    } else {
+      item = { id: id, name: clean, baseTime: '아침', reason: FALLBACK_REASON };
+    }
     try {
       localStorage.setItem(CUSTOM_PREFIX + id, JSON.stringify(item));
       setSelected(id, true);
     } catch (e) {}
-    showToast(clean + ' 추가하고 루틴에 반영했어요!');
+    if (d) showToast('✨ ' + d.name + ' 자동 매칭! ' + TIME_SHORT[d.time] + '에 배치했어요');
+    else showToast(clean + ' 추가 — 아침 식후 기본 배치로 넣었어요');
     renderAll();
+  }
+  function updateMatchHint() {
+    var inp = document.getElementById('customName');
+    var hint = document.getElementById('matchHint');
+    var v = (inp.value || '').trim();
+    if (!v) {
+      hint.textContent = '';
+      hint.className = 'match-hint';
+      return;
+    }
+    var nv = matchNorm(v);
+    for (var i = 0; i < CATALOG.length; i++) {
+      if (matchNorm(CATALOG[i].name) === nv) {
+        hint.textContent = '✓ 기본 목록 「' + CATALOG[i].name + '」으로 체크돼요';
+        hint.className = 'match-hint on';
+        return;
+      }
+    }
+    var d = matchDict(v);
+    if (d) {
+      hint.textContent = '✨ ' + d.name + ' 자동 매칭 · ' + TIME_SHORT[d.time] + ' 추천' + (d.cat ? ' (기본 목록 항목으로 체크)' : '');
+      hint.className = 'match-hint on';
+    } else {
+      hint.textContent = '사전에 없는 제품이에요 — 아침 식후 기본 배치로 추가됩니다';
+      hint.className = 'match-hint off';
+    }
   }
   function isCheckedToday(id) {
     try { return localStorage.getItem(CHK_PREFIX + todayStr + '_' + id) === '1'; } catch (e) { return false; }
@@ -662,7 +991,7 @@
 
   /* Smart Routine & Compatibility Engine */
   function buildSmartPlan() {
-    var allItems = CATALOG.concat(getCustoms());
+    var allItems = CATALOG.concat(getCustoms().map(decorateCustom));
     var picked = allItems.filter(function (it) { return isSelected(it.id); });
     var has = {};
     picked.forEach(function (it) { has[it.id] = it; });
@@ -686,13 +1015,31 @@
       if (it.id === 'iron' && has.vitc) {
         reason = '비타민C와 짝꿍! 공복이 부담스러우면 점심 식후에 비타민C와 같이 드셔도 좋아요';
       }
-      // 칼슘과 아연이 같이 있고 철분이 없으면 칼슘은 저녁, 아연은 아침 유지
+      // 칼슘과 아연·철분이 같이 있으면 칼슘은 저녁
       if (it.id === 'calcium' && (has.iron || has.zinc)) {
         time = '저녁';
         reason = '철분·아연과 흡수 통로가 겹쳐 저녁 식후로 분리했어요';
       }
-      return { id: it.id, name: it.name, time: time, reason: reason, isCustom: it.id.indexOf('c_') === 0 };
+      return {
+        id: it.id, name: it.name, time: time, reason: reason,
+        caution: it.caution || '', tags: it.tags || [],
+        autoMatched: !!it.autoMatched, dictKey: it.dictKey || '',
+        isCustom: it.id.indexOf('c_') === 0
+      };
     });
+
+    // 태그별로 어떤 영양제가 들어 있는지 정리
+    var tagMap = {};
+    assigned.forEach(function (it) {
+      (it.tags || []).forEach(function (t) {
+        if (!tagMap[t]) tagMap[t] = [];
+        tagMap[t].push(it);
+      });
+    });
+    function hasTag(t) { return !!(tagMap[t] && tagMap[t].length); }
+    function namesTag(t) {
+      return (tagMap[t] || []).map(function (x) { return x.name; });
+    }
 
     // 궁합 판정 생성
     var verdicts = [];
@@ -704,17 +1051,26 @@
       if (has.vitd && (has.calcium || has.magnesium)) {
         verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 비타민D + 칼슘·마그네슘', body: '비타민D가 칼슘 흡수와 뼈 정착을 도와서 같이 챙기면 시너지가 아주 좋아요.' });
       }
-      if (has.omega3 && (has.lutein || has.astaxanthin)) {
-        verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 오메가3 + 눈 영양제', body: '둘 다 지용성이라 점심 식후에 한 번에 드시면 흡수율이 올라가요.' });
+      if (hasTag('omega_oil') && hasTag('eye')) {
+        verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 오메가3 + 눈 영양제', body: '둘 다 지용성이라 식후에 함께 드시면 흡수율이 올라가요.' });
       }
-      if (has.collagen && has.vitc) {
+      if (hasTag('collagen') && has.vitc) {
         verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 콜라겐 + 비타민C', body: '비타민C가 체내 콜라겐 합성을 도와 탄력 케어 시너지가 납니다.' });
       }
-      if (has.vitb && has.magnesium) {
+      if (hasTag('bcomplex') && has.magnesium) {
         verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 비타민B군 + 마그네슘', body: '피로 회복 짝꿍! B군은 각성 때문에 아침, 마그네슘은 숙면용으로 자기 전에 배치했어요.' });
       }
-      if (has.omega3 && has.coq10) {
+      if (hasTag('omega_oil') && hasTag('coq10')) {
         verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 오메가3 + 코엔자임Q10', body: '지용성 혈행·항산화 시너지가 좋은 조합이에요.' });
+      }
+      if (hasTag('sleep') && has.magnesium) {
+        verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 마그네슘 + 수면 영양제', body: '마그네슘이 신경·근육을 이완하고, 테아닌·멜라토닌 같은 수면 성분과 함께 저녁·취침 전에 챙기기 좋아요.' });
+      }
+      if (hasTag('glucosamine') && hasTag('chondroitin')) {
+        verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 글루코사민 + 콘드로이친', body: '관절·연골 성분 2종 세트 — 식후에 함께 드시기 좋아요.' });
+      }
+      if (hasTag('glutathione') && has.vitc) {
+        verdicts.push({ kind: 'good', head: '✅ 잘 맞아요 · 글루타치온 + 비타민C', body: '둘 다 항산화 성분이에요. 아침·점심에 나눠 드셔도 좋아요.' });
       }
 
       // 2. 시간 띄우기 (🟡)
@@ -729,9 +1085,26 @@
       }
 
       // 3. 중복·과잉 주의 (🔴)
-      if (has.multi && (has.vitb || has.vitd || has.zinc || has.vitc || has.folate || has.biotin)) {
-        var dupNames = ['vitb', 'vitd', 'zinc', 'vitc', 'folate', 'biotin'].filter(function (k) { return !!has[k]; }).map(function (k) { return has[k].name; });
+      var dupNames = [];
+      ['bcomplex', 'vitd', 'vitc', 'folate', 'biotin', 'zinc'].forEach(function (t) {
+        namesTag(t).forEach(function (n) {
+          if (dupNames.indexOf(n) === -1) dupNames.push(n);
+        });
+      });
+      if (has.multi && dupNames.length) {
         verdicts.push({ kind: 'bad', head: '⚠️ 성분 중복 체크 · 종합비타민 + ' + dupNames.join(', '), body: '종합비타민에 이미 들어있는 경우가 많아요. 하루 상한 섭취량이 넘지 않게 라벨 함량을 한 번 확인해 보세요.' });
+      }
+      if (tagMap.bcomplex && tagMap.bcomplex.length >= 2) {
+        verdicts.push({ kind: 'bad', head: '⚠️ 성분 중복 체크 · 비타민B 제품이 ' + tagMap.bcomplex.length + '개', body: namesTag('bcomplex').join(', ') + ' — 활성형 비타민B 제품은 성분이 겹쳐요. 한 제품만 드시거나 라벨 함량을 비교해 보세요. 커피는 1시간 정도 띄우세요.' });
+      }
+      if (hasTag('curcumin') && tagMap.curcumin.length >= 2) {
+        verdicts.push({ kind: 'warn', head: '⚠️ 성분 중복 체크 · 강황(커큐민) 제품이 2개', body: namesTag('curcumin').join(', ') + ' — 타마플렉스에 이미 강황(커큐민)이 들어 있어요. 한 제품만 드셔도 충분해요.' });
+      }
+      if (tagMap.omega_oil && tagMap.omega_oil.length >= 2) {
+        verdicts.push({ kind: 'warn', head: '💡 용량 체크 · 오메가 오일이 2종', body: namesTag('omega_oil').join(', ') + ' — 둘 다 지용성 오일이에요. 함께 먹어도 되지만 총 오메가 지방산 용량이 많아지지 않게 라벨을 확인하세요.' });
+      }
+      if (tagMap.probiotic && tagMap.probiotic.length >= 2) {
+        verdicts.push({ kind: 'warn', head: '💡 유산균 제품이 2개', body: namesTag('probiotic').join(', ') + ' — 프로바이오틱스 균주가 겹쳐요. 한 제품만 드셔도 충분해요.' });
       }
 
       if (!verdicts.length) {
@@ -740,6 +1113,15 @@
     } else if (picked.length === 1) {
       verdicts.push({ kind: 'good', head: '👍 첫 영양제 배정 완료', body: '다른 영양제도 추가하시면 서로 잘 맞는지, 띄워 먹어야 하는지 바로 비교해 드릴게요.' });
     }
+
+    // 사전에 자동 매칭된 직접 추가 제품의 주의사항
+    var seenCaution = {};
+    assigned.forEach(function (it) {
+      if (it.autoMatched && it.caution && !seenCaution[it.caution]) {
+        seenCaution[it.caution] = true;
+        verdicts.push({ kind: 'warn', head: '📌 주의 · ' + it.name, body: it.caution });
+      }
+    });
 
     return { picked: assigned, verdicts: verdicts };
   }
@@ -788,13 +1170,13 @@
     // Catalog + Custom chips
     var chipWrap = document.getElementById('catalogChips');
     chipWrap.innerHTML = '';
-    CATALOG.concat(getCustoms()).forEach(function (it) {
+    CATALOG.concat(getCustoms().map(decorateCustom)).forEach(function (it) {
       var on = isSelected(it.id);
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip';
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.textContent = (on ? '✓ ' : '') + it.name;
+      b.textContent = (on ? '✓ ' : '') + it.name + (it.autoMatched ? ' ✨' : '');
       b.addEventListener('click', function () {
         setSelected(it.id, !on);
         renderAll();
@@ -863,11 +1245,23 @@
           var nm = document.createElement('div');
           nm.className = 'supp-name';
           nm.textContent = it.name;
+          if (it.autoMatched) {
+            var bd = document.createElement('span');
+            bd.className = 'auto-badge';
+            bd.textContent = '✨ 자동 매칭됨';
+            nm.appendChild(bd);
+          }
           var rs = document.createElement('div');
           rs.className = 'supp-reason';
           rs.textContent = it.reason;
           info.appendChild(nm);
           info.appendChild(rs);
+          if (it.caution) {
+            var ct = document.createElement('div');
+            ct.className = 'supp-caution';
+            ct.textContent = '⚠ ' + it.caution;
+            info.appendChild(ct);
+          }
 
           row.appendChild(box);
           row.appendChild(info);
@@ -891,7 +1285,9 @@
     var inp = document.getElementById('customName');
     addCustom(inp.value);
     inp.value = '';
+    updateMatchHint();
   });
+  document.getElementById('customName').addEventListener('input', updateMatchHint);
 
   /* Symptoms */
   var activeSymptom = SYMPTOMS[0].key;
